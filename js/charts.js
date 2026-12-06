@@ -156,6 +156,89 @@ const CH = (function () {
         const i = segs.findIndex(sg => a >= sg.a0 && a < sg.a1); return i < 0 ? null : { i, label: segs[i].name + (o.hideValues ? '' : ': ' + segs[i].v + '%') }; } };
   }
 
+
+  /* ── Chapter 12 and 13 charts (data from js/data-ch12.js and js/data-ch13.js, read when the chart is drawn) ── */
+  const pct = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v)) + '%';
+  const at = (arr, yr) => { const q = arr.find(r => r[0] === yr); return q ? q[1] : null; };
+  const legendRow = (f, items, y) => { let x = f.l, s = ''; items.forEach(([name, c, dash]) => { s += `<path d="M${x} ${y - 4}h18" stroke="${c}" stroke-width="3"${dash ? ' stroke-dasharray="5 3"' : ''}/>` + T(x + 24, y, name, 'ch-tick'); x += 34 + name.length * 6.6; }); return s; };
+
+  // cereal production, yield, land and population, % change since 1961 (FAO via OWID); o.where: 'world' (default) or 'usa'
+  function cereal(o) {
+    o = o || {};
+    const C = window.CH12_DATA.cereal[o.where || 'world'], p = id('ce'), f = frame({ W: 680, H: 350, l: 56, r: 112, t: 40, b: 40, x: [1961, 2024], y: [-50, 300] });
+    const S = [['Production', 'prod', '#2f5233'], ['Yield', 'yld', GOLD], ['Population', 'pop', NAVY, 1], ['Land used', 'land', RED]];
+    let s = grid(f, [-50, 0, 50, 100, 150, 200, 250, 300], pct) + `<path d="M${f.l} ${r1(f.Y(0))}H${f.r}" stroke="${INK}" stroke-width="1.2"/>`;
+    const ends = [];
+    S.forEach(([name, k, c, dash]) => { const d = C[k], last = d[d.length - 1];
+      s += `<path d="${path(d, f)}" fill="none" stroke="${c}" stroke-width="2.6" stroke-linejoin="round"${dash ? ' stroke-dasharray="6 4"' : ''}/>`;
+      ends.push([f.Y(last[1]) + 4, `${name} ${pct(last[1])}`]); });
+    if (!o.hideEnds) { ends.sort((a, b) => a[0] - b[0]); for (let i = 1; i < ends.length; i++) ends[i][0] = Math.max(ends[i][0], ends[i - 1][0] + 15); ends.forEach(e => { s += T(f.r + 6, e[0], e[1], 'ch-tick'); }); }
+    s += xaxis(f, [1961, 1980, 2000, 2024]) + legendRow(f, S.map(x => [x[0], x[2], x[3]]), 18);
+    const yrs = C.prod.map(q => q[0]);
+    return { svg: wrap(f, p, s, `Change in cereal production, yield, land used and population since 1961, ${o.where === 'usa' ? 'United States' : 'world'}`), f,
+      hit: x => { const yr = nearest(yrs, f.ix(x), v => v), v = k => at(C[k], yr);
+        return { x: yr, y: v('prod'), label: `${yr}: production ${pct(v('prod'))}, yield ${pct(v('yld'))}, land ${pct(v('land'))}` + (v('pop') !== null ? `, population ${pct(v('pop'))}` : '') }; },
+      mark: t => ({ x: f.X(t.x), y: f.Y(t.y) }) };
+  }
+
+  // world population fed with and without synthetic nitrogen fertilizer, 1900-2023 (Erisman et al. 2008 via OWID)
+  function fert() {
+    const d = window.CH12_DATA.fert, p = id('fe'), f = frame({ W: 660, H: 340, l: 50, r: 20, t: 34, b: 40, x: [1900, 2023], y: [0, 8.5] });
+    const lo = d.map(q => [q[0], q[1]]), hi = d.map(q => [q[0], q[1] + q[2]]);
+    let s = grid(f, [0, 2, 4, 6, 8], v => v ? v + ' bn' : '0');
+    s += `<path d="${path(hi, f)}${path(lo.slice().reverse(), f).replace('M', 'L')}Z" fill="#6f8f2f" opacity=".75"/>`;
+    s += `<path d="${path(lo, f)}L${r1(f.X(2023))},${f.b}L${f.l},${f.b}Z" fill="#d9cfb3"/>` + `<path d="${path(hi, f)}" fill="none" stroke="${INK}" stroke-width="1.4"/>`;
+    s += T(f.X(1975), f.Y(1.6), 'Fed without it', 'ch-lab', 'middle') + T(f.X(2008), f.Y(5.2), 'Fed by synthetic nitrogen', 'ch-lab', 'middle') + xaxis(f, [1900, 1925, 1950, 1975, 2000, 2023]);
+    return { svg: wrap(f, p, s, 'World population fed with and without synthetic nitrogen fertilizer, 1900 to 2023'), f,
+      hit: x => { const q = nearest(d, f.ix(x)), tot = q[1] + q[2];
+        return { x: q[0], y: tot, label: `${q[0]}: ${tot.toFixed(2)} bn people; ${q[2].toFixed(2)} bn fed by synthetic N (${Math.round(q[2] / tot * 100)}%)` }; },
+      mark: t => ({ x: f.X(t.x), y: f.Y(t.y) }) };
+  }
+
+  // meat supply per person vs GDP per person, 2023 (log x), one dot per country (FAO and World Bank via OWID)
+  const REGIONS = { Africa: '#c4952c', Asia: '#b5533a', Europe: '#4f6f8a', 'North America': '#2f5233', 'South America': '#7fa043', Oceania: '#8a6446' };
+  function meat() {
+    const d = window.CH12_DATA.meat, p = id('me'), L = Math.log10, f = frame({ W: 680, H: 370, l: 54, r: 20, t: 40, b: 46, x: [L(900), L(140000)], y: [0, 160] });
+    let s = grid(f, [0, 40, 80, 120, 160], v => v + ' kg');
+    s += `<path d="M${f.l} ${r1(f.Y(45))}H${f.r}" stroke="${INK}" stroke-width="1.2" stroke-dasharray="6 5"/>` + T(f.l + 6, f.Y(45) - 6, 'world average, 45 kg', 'ch-ann');
+    d.forEach(q => { s += `<circle cx="${r1(f.X(L(q[2])))}" cy="${r1(f.Y(q[1]))}" r="4.2" fill="${REGIONS[q[3]] || GOLD}" opacity=".85" stroke="#fffdf6" stroke-width=".8"/>`; });
+    s += xaxis(f, [1000, 3000, 10000, 30000, 100000].map(L), v => '$' + Math.round(Math.pow(10, v)).toLocaleString()) + T((f.l + f.r) / 2, f.H - 6, 'GDP per person (log scale)', 'ch-lab', 'middle');
+    let lx = f.l; Object.entries(REGIONS).forEach(([n, c]) => { s += `<circle cx="${lx + 5}" cy="14" r="5" fill="${c}"/>` + T(lx + 14, 18, n, 'ch-tick'); lx += 26 + n.length * 6.4; });
+    return { svg: wrap(f, p, s, 'Meat supply per person against GDP per person, 2023, one dot per country'), f,
+      hit: (x, y) => { let best = d[0], bd = Infinity; d.forEach(q => { const dd = Math.hypot(f.X(L(q[2])) - x, y === undefined ? 0 : f.Y(q[1]) - y); if (dd < bd) { bd = dd; best = q; } });
+        return { x: L(best[2]), y: best[1], label: `${best[0]}: ${Math.round(best[1])} kg per person, $${best[2].toLocaleString()}` }; },
+      mark: t => ({ x: f.X(t.x), y: f.Y(t.y) }) };
+  }
+
+  // share of U.S. energy by source, 1850-2025 (EIA Monthly Energy Review and Appendix D1)
+  const FUELS = [['Wood', '#8a6446'], ['Coal', '#3e4a52'], ['Petroleum', '#a24a2c'], ['Natural gas', '#c9a24a'], ['Nuclear & renewables', '#4f7488']];
+  function energy() {
+    const d = window.CH13_DATA.energy.map(q => { const t = q.slice(1).reduce((a, b) => a + b, 0); return [q[0]].concat(q.slice(1).map(v => v / t * 100)); });
+    const p = id('en'), f = frame({ W: 680, H: 350, l: 50, r: 20, t: 40, b: 40, x: [1850, 2025], y: [0, 100] });
+    let s = '', base = d.map(q => [q[0], 0]);
+    FUELS.forEach(([n, c], k) => { const top = d.map((q, i) => [q[0], base[i][1] + q[k + 1]]);
+      s += `<path d="${path(top, f)}${path(base.slice().reverse(), f).replace('M', 'L')}Z" fill="${c}" opacity=".88"/>`; base = top; });
+    s += grid(f, [0, 25, 50, 75, 100], v => v + '%') + xaxis(f, [1850, 1875, 1900, 1925, 1950, 1975, 2000, 2025]);
+    let lx = f.l; FUELS.forEach(([n, c]) => { s += `<rect x="${lx}" y="8" width="12" height="12" rx="2" fill="${c}"/>` + T(lx + 17, 18, n, 'ch-tick'); lx += 28 + n.length * 6.4; });
+    return { svg: wrap(f, p, s, 'Share of U.S. energy from wood, coal, petroleum, natural gas, and nuclear and renewables, 1850 to 2025'), f,
+      hit: x => { const q = nearest(d, f.ix(x)), r = v => Math.round(v);
+        return { x: q[0], y: 100 - q[5], label: `${q[0]}: wood ${r(q[1])}%, coal ${r(q[2])}%, petroleum ${r(q[3])}%, gas ${r(q[4])}%, other ${r(q[5])}%` }; },
+      mark: t => ({ x: f.X(t.x), y: f.Y(t.y) }) };
+  }
+
+  // world proved oil reserves (bars) and oil burned each year, 1980-2020 (BP 2021; Energy Institute via OWID); o.noRP hides years left
+  function oil(o) {
+    o = o || {};
+    const d = window.CH13_DATA.oil, p = id('oi'), f = frame({ W: 680, H: 340, l: 62, r: 20, t: 30, b: 40, x: [1979.4, 2020.6], y: [0, 1900] }), bw = (f.r - f.l) / d.length;
+    let s = grid(f, [0, 500, 1000, 1500], v => v.toLocaleString()) + T(4, f.t - 10, 'billion barrels', 'ch-tick');
+    d.forEach(q => { s += `<rect x="${r1(f.X(q[0]) - bw * .36)}" y="${r1(f.Y(q[1]))}" width="${r1(bw * .72)}" height="${r1(f.b - f.Y(q[1]))}" fill="#3e4a52" opacity=".8"/>`; });
+    s += xaxis(f, [1980, 1990, 2000, 2010, 2020]) + T(f.l + 8, f.t + 14, 'Proved oil reserves at the end of each year', 'ch-ann');
+    return { svg: wrap(f, p, s, 'World proved oil reserves each year, 1980 to 2020'), f,
+      hit: x => { const q = nearest(d, f.ix(x));
+        return { x: q[0], y: q[1], label: `${q[0]}: reserves ${Math.round(q[1]).toLocaleString()} bn bbl, use ${q[2].toFixed(1)} bn bbl a year` + (o.noRP ? '' : `, ${Math.round(q[1] / q[2])} years left`) }; },
+      mark: t => ({ x: f.X(t.x), y: f.Y(t.y) }) };
+  }
+
   /* ── small multiples for the resources panel ── */
   function mini(kind) {
     if (kind === 'co2') return co2().svg;
@@ -165,8 +248,9 @@ const CH = (function () {
     if (kind === 'phanda') return phanda().svg;
     if (kind === 'ph') return ph().svg;
     if (kind === 'donut') return donut().svg;
+    if (['cereal', 'fert', 'meat', 'energy', 'oil'].includes(kind)) return ({ cereal, fert, meat, energy, oil })[kind]().svg;
     return '';
   }
 
-  return { D, STRIPES, stripe, mix, frame, defs, T, path, grid, xaxis, co2, emis, temp, phx, phanda, ph, donut, GASES, mini, id, r1 };
+  return { D, STRIPES, stripe, mix, frame, defs, T, path, grid, xaxis, co2, emis, temp, phx, phanda, ph, donut, GASES, cereal, fert, meat, energy, oil, mini, id, r1 };
 })();

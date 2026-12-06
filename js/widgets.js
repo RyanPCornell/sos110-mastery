@@ -63,7 +63,7 @@ const WG = (function () {
     if (C && C.hit && C.mark) {
       const svg = $('svg', host), g = svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'g'); svg.appendChild(g);
       const toSvg = e => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
-      const tip = (t, cls, color) => { const m = C.mark(t), lbl = t.label, w = Math.min(330, 12 + lbl.length * 6.8), left = m.x + w + 12 > C.f.W ? m.x - w - 10 : m.x + 10, ty = Math.max(14, m.y - 34);
+      const tip = (t, cls, color) => { const m = C.mark(t), lbl = t.label, w = Math.min(C.f.W - 24, 12 + lbl.length * 6.6), left = Math.max(4, Math.min(C.f.W - w - 4, m.x + w + 12 > C.f.W ? m.x - w - 10 : m.x + 10)), ty = Math.max(14, m.y - 34);
         return `<g class="pickmark ${cls}"><path d="M${m.x} ${C.f.t}V${C.f.b}" stroke="${color}" stroke-width="1.2" stroke-dasharray="3 3"/><circle cx="${m.x}" cy="${m.y}" r="6" fill="${color}" stroke="#fffdf6" stroke-width="2.5"/>`
           + `<rect x="${left}" y="${ty}" width="${w}" height="22" rx="11" fill="${color}"/><text class="picktip" x="${left + w / 2}" y="${ty + 15}" text-anchor="middle">${esc(lbl)}</text></g>`; };
       let pinned = '';
@@ -207,7 +207,7 @@ const WG = (function () {
     const svg = $('svg', host);
     const toSvg = e => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
     const markup = (t, cls, color) => { const m = c.mark ? c.mark(t) : t; const lbl = t.label;
-      const w = Math.min(330, 12 + lbl.length * 6.8), left = m.x + w + 12 > c.f.W ? m.x - w - 10 : m.x + 10, ty = Math.max(14, m.y - 34);
+      const w = Math.min(C.f.W - 24, 12 + lbl.length * 6.6), left = m.x + w + 12 > c.f.W ? m.x - w - 10 : m.x + 10, ty = Math.max(14, m.y - 34);
       return `<g class="pickmark ${cls}"><path d="M${m.x} ${c.f.t}V${c.f.b}" stroke="${color}" stroke-width="1.2" stroke-dasharray="3 3"/><circle cx="${m.x}" cy="${m.y}" r="7" fill="${color}" stroke="#fffdf6" stroke-width="2.5"/>`
         + `<rect x="${left}" y="${ty}" width="${w}" height="22" rx="11" fill="${color}"/><text class="picktip" x="${left + w / 2}" y="${ty + 15}" text-anchor="middle">${esc(lbl)}</text></g>`; };
     const hover = svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'g'); svg.appendChild(hover);
@@ -588,6 +588,48 @@ const WG = (function () {
       s += `<path d="M${X(v)} 64V90" stroke="#a8483f" stroke-width="3"/><circle cx="${X(v)}" cy="64" r="8" fill="#a8483f" stroke="#fffdf6" stroke-width="2.5"/>`;
       if (x && x.show !== undefined) s += `<path d="M${X(x.show)} 30V90" stroke="#2f7a40" stroke-width="3" stroke-dasharray="5 3"/><text class="ch-tick" x="${X(x.show)}" y="26" text-anchor="middle" style="fill:#2f7a40;font-weight:800">$${x.show}</text>`;
       return { svg: `<svg viewBox="0 0 ${W} ${H}">${s}</svg>`, sub: 'Damage from emitting one tonne of CO₂, in 2020 dollars.' };
+    },
+    // loaves from one hectare of wheat (Chapter 12): v = loaves; q.ref = a comparison field (e.g. 1961), q.per = loaves per icon
+    loaves(v, q, x) {
+      const per = q.per || 200, W = 460, H = 250, loaf = (cx, cy, c) => `<path d="M${cx - 9} ${cy + 5}q0 -11 9 -11q9 0 9 11z" fill="${c}" stroke="#6b4f2a" stroke-width="1"/><path d="M${cx - 4} ${cy - 3}l-2 4M${cx + 1} ${cy - 4}l-2 4M${cx + 6} ${cy - 2}l-2 4" stroke="#6b4f2a" stroke-width=".9"/>`;
+      const field = (x0, n, lab, sub, ghost) => { let s = `<rect x="${x0}" y="40" width="190" height="190" rx="4" fill="#efe4c4" stroke="#3b3222" stroke-width="1.6"/><text class="ch-lab" x="${x0 + 95}" y="22" text-anchor="middle">${lab}</text><text class="ch-tick" x="${x0 + 95}" y="35" text-anchor="middle">${sub}</text>`;
+        const k = Math.round(n / per); for (let i = 0; i < Math.min(k, 64); i++) s += loaf(x0 + 14 + (i % 8) * 23, 60 + Math.floor(i / 8) * 22, ghost ? '#e3cf9a' : '#c99a55');
+        if (k > 64) s += `<text class="ch-tick" x="${x0 + 95}" y="226" text-anchor="middle">+${k - 64} more</text>`; return s; };
+      let s = (q.ref ? field(10, q.ref[1], q.ref[0], q.ref[1].toLocaleString() + ' loaves', true) : '') + field(q.ref ? 250 : 135, v, q.lab || 'Your hectare', Math.round(v).toLocaleString() + ' loaves');
+      if (x && x.show !== undefined) s += `<text class="ch-big" x="${(q.ref ? 250 : 135) + 95}" y="248" text-anchor="middle" style="fill:#2f7a40">Answer: about ${x.show.toLocaleString()}</text>`;
+      return { svg: `<svg viewBox="0 0 ${W} ${H + 6}">${s}</svg>`, sub: `Each loaf drawn stands for ${per} loaves of bread.` };
+    },
+    // follow 100 units of fuel to the outlet (Chapter 13): v = plant efficiency (%) or, with q.mode 'fuel', units of fuel burned at q.eff %;
+    // q.wire = share lost on the wires (default 5%); q.blind hides the number that reaches the outlet
+    chain(v, q, x) {
+      const eff = q.mode === 'fuel' ? q.eff : v, fuel = q.mode === 'fuel' ? v : 100, wire = q.wire === undefined ? 5 : q.wire;
+      const elec = fuel * eff / 100, home = elec * (1 - wire / 100), W = 520, H = 230, sc = 1.5, base = 190;
+      const col = (x0, val, c, lab, hide) => `<rect x="${x0}" y="${base - val * sc}" width="56" height="${val * sc}" rx="3" fill="${c}"/><text class="ch-lab" x="${x0 + 28}" y="${base + 18}" text-anchor="middle">${lab}</text>`
+        + `<text class="ch-lab" x="${x0 + 28}" y="${base - val * sc - 6}" text-anchor="middle" style="font-weight:900">${hide ? '?' : Math.round(val * 10) / 10}</text>`;
+      let s = `<path d="M10 ${base}H${W - 10}" stroke="#3b3222" stroke-width="1.4"/>`;
+      s += col(20, fuel, '#3e4a52', 'Fuel', false) + `<path d="M84 150h40" stroke="#3b3222" stroke-width="2" marker-end="url(#chA)"/>`;
+      s += `<rect x="128" y="110" width="98" height="80" rx="4" fill="#fbf6ea" stroke="#3b3222" stroke-width="1.6"/><text class="ch-lab" x="177" y="140" text-anchor="middle">Power plant</text><text class="ch-big" x="177" y="166" text-anchor="middle">${Math.round(eff)}%</text>`;
+      s += `<path d="M177 108 C170 80 190 60 180 34" stroke="#a8483f" stroke-width="3" fill="none" stroke-dasharray="6 4"/><text class="ch-tick" x="192" y="40">lost as heat${q.blind && !(x && x.show !== undefined) ? '' : ': ' + Math.round(fuel - elec)}</text>`;
+      s += `<path d="M230 150h40" stroke="#3b3222" stroke-width="2" marker-end="url(#chA)"/>` + col(276, elec, '#c9a24a', 'Electricity', q.blind);
+      s += `<path d="M340 150h40" stroke="#3b3222" stroke-width="2" marker-end="url(#chA)"/><text class="ch-tick" x="360" y="170" text-anchor="middle">wires −${wire}%</text>` + col(388, home, '#2f7a40', 'At your outlet', q.blind);
+      s += `<circle cx="478" cy="${base - 40}" r="16" fill="${home > 0 ? '#f3dc8a' : '#eee'}" stroke="#3b3222" stroke-width="1.4"/><path d="M472 ${base - 22}h12v10h-12z" fill="#9c8f78"/>`;
+      if (x && x.show !== undefined) s += `<text class="ch-big" x="${W / 2}" y="${H - 2}" text-anchor="middle" style="fill:#2f7a40">Answer: ${x.show}${q.mode === 'fuel' ? ' units of fuel' : '%'}</text>`;
+      return { svg: `<svg viewBox="0 0 ${W} ${H + 8}"><defs><marker id="chA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3b3222"/></marker></defs>${s}</svg>`,
+        sub: q.blind ? 'Work out the answer: the picture does not show what reaches your outlet.' : `<b>${Math.round(home * 10) / 10}</b> units reach your outlet.` };
+    },
+    // an energy balance (Chapter 13): v = how much of q.item you pile on (q.unit each); the beam stays pinned until the answer is shown.
+    // q.left = [name, sub]; q.item = [name, plural]; q.per = units per icon
+    balance(v, q, x) {
+      const W = 460, H = 250, per = q.per || 10, k = Math.round(v / per), sh = x && x.show !== undefined, tilt = sh ? Math.max(-8, Math.min(8, (v - x.show) / x.show * 12)) : 0;
+      let s = `<path d="M230 225V70" stroke="#3b3222" stroke-width="5"/><path d="M196 228h68" stroke="#3b3222" stroke-width="6" stroke-linecap="round"/>`;
+      s += `<g transform="rotate(${tilt} 230 70)"><path d="M70 70H390" stroke="#3b3222" stroke-width="5" stroke-linecap="round"/>`;
+      s += `<path d="M70 70l-38 70M70 70l38 70M390 70l-38 70M390 70l38 70" stroke="#6f6a5e" stroke-width="1.4"/><path d="M26 140h88q-6 16-44 16t-44-16z M346 140h88q-6 16-44 16t-44-16z" fill="#c9b088" stroke="#3b3222" stroke-width="1.4"/>`;
+      s += `<rect x="46" y="104" width="48" height="36" rx="5" fill="#a24a2c" stroke="#3b3222"/><text class="ch-tick" x="70" y="126" text-anchor="middle" style="fill:#fff;font-weight:800">FUEL</text>`;
+      for (let i = 0; i < Math.min(k, 48); i++) s += `<rect x="${352 + (i % 6) * 13}" y="${132 - Math.floor(i / 6) * 8}" width="12" height="7" rx="3" fill="#a27a4e" stroke="#6b4f2a" stroke-width=".7"/>`;
+      s += `</g><text class="ch-lab" x="70" y="186" text-anchor="middle">${q.left[0]}</text><text class="ch-tick" x="70" y="201" text-anchor="middle">${q.left[1] || ''}</text>`;
+      s += `<text class="ch-lab" x="390" y="186" text-anchor="middle">${Math.round(v).toLocaleString()} ${q.item[1]}</text><text class="ch-tick" x="390" y="201" text-anchor="middle">each block: ${per} ${q.item[1]}</text>`;
+      s += sh ? `<text class="ch-big" x="230" y="246" text-anchor="middle" style="fill:#2f7a40">Balanced at about ${x.show.toLocaleString()} ${q.item[1]}</text>` : `<text class="ch-big" x="230" y="52" text-anchor="middle">?</text><text class="ch-tick" x="230" y="246" text-anchor="middle">The beam stays pinned until you check.</text>`;
+      return { svg: `<svg viewBox="-40 0 ${W + 80} ${H}">${s}</svg>`, sub: `Your pile: <b>${Math.round(v).toLocaleString()} ${q.item[1]}</b> of ${q.item[0]}.` };
     },
   };
 

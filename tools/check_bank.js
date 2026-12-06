@@ -25,8 +25,8 @@ function load(ctx, file) { vm.runInContext(fs.readFileSync(file, 'utf8'), ctx, {
 
 function checkChapter(chId) {
   const ctx = sandbox();
-  const dataFile = path.join(JS, `data-${chId}.js`);
-  if (fs.existsSync(dataFile)) load(ctx, dataFile);
+  // every data file, as in the browser (a chapter may use another chapter's chart, e.g. Ch10's ppm slider)
+  fs.readdirSync(JS).filter(f => /^data-ch\d+\.js$/.test(f)).forEach(f => load(ctx, path.join(JS, f)));
   load(ctx, path.join(JS, 'charts.js'));
   load(ctx, path.join(JS, 'widgets.js'));
   vm.runInContext('this.CH = CH; this.WG = WG;', ctx);       // top-level const bindings are not properties of the sandbox
@@ -54,7 +54,7 @@ function checkChapter(chId) {
     if (!secIds.has(c.sec)) err(`sec "${c.sec}" is not one of the chapter's sections`);
     if (!c.title || !c.short) err('needs title and short');
     if (!c.review || !c.review.html) err('needs review.html (the resources panel)');
-    if (c.review && c.review.fig && !['co2', 'temp', 'emis', 'phx', 'phanda', 'ph', 'donut'].includes(c.review.fig) && !(ctx.CH && ctx.CH[c.review.fig]))
+    if (c.review && c.review.fig && !['co2', 'temp', 'emis', 'phx', 'phanda', 'ph', 'donut', 'cereal', 'fert', 'meat', 'energy', 'oil'].includes(c.review.fig) && !(ctx.CH && ctx.CH[c.review.fig]))
       err(`review.fig "${c.review.fig}" is not a chart in charts.js`);
     if (!Array.isArray(c.slides) || !c.slides.length) err('needs slides: [[slideNumber, "title"], …]');
     else c.slides.forEach(s => { if (!Number.isInteger(s[0]) || !s[1]) err(`bad slide link ${JSON.stringify(s)}`); });
@@ -96,6 +96,8 @@ function checkVariant(ctx, v, err, warn) {
     else if (v.answers.length === v.choices.length) warn('every choice is correct');
   } else if (t === 'fill') {
     if (v.chart !== undefined && !(ctx.CH && typeof ctx.CH[v.chart] === 'function')) err(`chart "${v.chart}" is not a chart in charts.js`);
+    else if (v.chart !== undefined) { try { const c = ctx.CH[v.chart](v.chartOpts || {}); if (c.hit) c.hit(c.f.l + 10, c.f.t + 10); }
+      catch (e) { err(`chart "${v.chart}" fails to draw (is its data file js/data-${chId}.js present?): ${e.message}`); } }
     const n = ((v.text || '').match(/\{\{\d+\}\}/g) || []).length;
     if (!n) err('text needs at least one {{0}} blank');
     if (!Array.isArray(v.blanks) || v.blanks.length !== n) err(`text has ${n} blanks but blanks[] has ${(v.blanks || []).length}`);
@@ -116,6 +118,7 @@ function checkVariant(ctx, v, err, warn) {
     else { if (v.pairs.some(p => !p[0] || !p[1])) err('every pair needs two sides'); if (new Set(v.pairs.map(p => p[1])).size !== v.pairs.length) err('right-hand sides must be distinct'); }
   } else if (t === 'slider') {
     if (!ctx.WG.VIZ[v.viz]) err(`viz "${v.viz}" is not in WG.VIZ (${Object.keys(ctx.WG.VIZ).join(', ')})`);
+    else { try { ctx.WG.VIZ[v.viz](v.start, v); ctx.WG.VIZ[v.viz](v.answer, v, { show: v.answer }); } catch (e) { err(`viz "${v.viz}" fails to draw with this version's fields: ${e.message}`); } }
     for (const k of ['min', 'max', 'step', 'start', 'answer', 'tol']) if (typeof v[k] !== 'number') err(`needs numeric ${k}`);
     if (v.answer < v.min || v.answer > v.max) err('answer is outside min…max');
     if (Math.abs(v.start - v.answer) <= v.tol) err('start is already within tol of the answer');

@@ -49,7 +49,14 @@
      phosphorus, carbon), each colour flowing into the next and back around. A chapter without a theme gets the stripes. */
   const CYCLES = ['#3f6f8f', '#2d6a4f', '#b08a43', '#6b5443'];
   const cycleBand = n => { let s = ''; const reps = Math.max(2, Math.round(n / 22)); for (let r = 0; r < reps; r++) CYCLES.forEach((c, k) => { s += `<i style="background:linear-gradient(90deg,${c},${CYCLES[(k + 1) % CYCLES.length]})"></i>`; }); return s; };
-  const THEMES = { ch11: stripes, ch10: cycleBand };
+  /* Chapter 12: world cereal yield 1961-2024, straw to field green (the deck's band). Chapter 13: world fossil CO2
+     emissions 1850-2024, parchment to soot. One stripe per year, sampled down to the band's width. */
+  const dataBand = (get, pal) => n => { const d = get(); if (!d || !d.length) return stripes(n); const lo = Math.min(...d.map(q => q[1])), hi = Math.max(...d.map(q => q[1])), step = Math.max(1, Math.floor(d.length / n));
+    const col = t => { t = Math.max(0, Math.min(1, t)) * (pal.length - 1); const i = Math.min(Math.floor(t), pal.length - 2); return CH.mix(pal[i], pal[i + 1], t - i); };
+    return d.filter((q, i) => i % step === 0).map(q => `<i style="background:${col((q[1] - lo) / (hi - lo))}"></i>`).join(''); };
+  const harvest = dataBand(() => (window.CH12_DATA || {}).yld, ['#efe4c0', '#e6d6a0', '#d9c585', '#c8b56e', '#b0a862', '#939c5a', '#768e54', '#5c7f4d', '#476f45', '#345c3b']);
+  const soot = dataBand(() => (CH.D && CH.D.emis || []).filter(q => q[0] >= 1850), ['#eee6d4', '#e5d2ae', '#dabb8a', '#cd9d69', '#bd7e50', '#a5603d', '#874832', '#673a2c', '#472f27', '#2a2420']);
+  const THEMES = { ch11: stripes, ch10: cycleBand, ch12: harvest, ch13: soot };
   const bandFor = (ch, n) => (ch && THEMES[ch.id] || stripes)(n);
   const curCh = () => { const m = (location.hash || '').match(/^#\/(ch\d+)/); return m && CHS[m[1]] ? CHS[m[1]] : null; };
   // the chapter the header's gradebook link and grade ring refer to: the one on screen, else the one worked on most recently

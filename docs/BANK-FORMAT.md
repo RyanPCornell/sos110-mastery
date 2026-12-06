@@ -94,7 +94,7 @@ and at least two different types per concept.
 | `order` | `items: [..]` **in the correct order** | shuffled for the student; 3–6 items |
 | `bins` | `bins: [{name, c}]`, `items: [{t, b: binIndex}]` | drag-and-drop or click; 4–8 items |
 | `match` | `pairs: [[left, right]]`, `extra?: [distractor rights]` | dropdown per row; rights must be distinct |
-| `slider` | `viz`, `min`, `max`, `step`, `start`, `answer`, `tol`, `unit?`, `label`, `fmt?`, `hide?` | `viz` is a live picture in `WG.VIZ` (currently `co2temp`, `ppm`, `ph`, `usd`); `start` must not already be correct |
+| `slider` | `viz`, `min`, `max`, `step`, `start`, `answer`, `tol`, `unit?`, `label`, `fmt?`, `hide?` | `viz` is a live picture in `WG.VIZ` (see *Slider pictures* below); `start` must not already be correct |
 | `pick` | `chart`, `chartOpts?`, `cap`, `src?`, `accept(t)`, `correct()` | student clicks a real data chart; `t = {x, y, label}` from the chart's `hit()`; `correct()` returns the point to mark green; the checker verifies `accept(correct())` |
 | `slice` | `answer: index`, `hideValues?`, `cap` | click a slice of the donut chart |
 | `bars` | `bars: [{label, ans, ref?, c?, sub?}]`, `max`, `step`, `grid`, `unit`, `tol`, `startAt`, `cap`, `legend?` | student drags bars to height; `ref` draws a grey comparison bar beside it |
@@ -133,8 +133,35 @@ closed, how to count minus signs) and draws one correct loop.
   Add new versions at the END of `variants` so saved tries keep pointing at the right version.
 - The checker runs `sol` through the grader, and confirms that flipping a sign or choosing the wrong R/B is rejected.
 
-Charts available to `pick` and `review.fig` (from `charts.js`): `co2`, `emis`, `temp`, `phx`, `phanda`, `ph`, `donut`.
-Ask the platform session for new charts; the chapter supplies the data via `js/data-chNN.js`.
+### Charts (`charts.js`)
+
+Used by `fill` and `pick` (`chart` + `chartOpts`) and by `review.fig`. The checker draws every chart a bank names and
+calls its `hit()`, so a missing data file or a bad option is an error.
+
+| chart | data | `chartOpts` |
+|---|---|---|
+| `co2`, `emis`, `temp`, `phx`, `phanda`, `ph`, `donut` | `js/data-ch11.js` | see the Chapter 11 bank |
+| `cereal` | `CH12_DATA.cereal` (FAO, OWID) | `where: 'world'` or `'usa'`; `hideEnds: true` hides the end labels |
+| `fert` | `CH12_DATA.fert` (people fed with and without synthetic nitrogen) | none |
+| `meat` | `CH12_DATA.meat` (meat supply vs GDP per person, 2023, log x) | none |
+| `energy` | `CH13_DATA.energy` (U.S. energy shares by source, 1850 to 2025, EIA) | none |
+| `oil` | `CH13_DATA.oil` (world proved reserves and use, 1980 to 2020) | `noRP: true` hides "years left" in the readout |
+
+Data files are built by `tools/build_data_chNN.py` from `_deck-builder/data` and are plain `window.CHNN_DATA = {...}`
+scripts; `index.html` loads every one. Ask the platform session for new charts.
+
+### Slider pictures (`WG.VIZ`)
+
+Each slider names a picture; `x.show` is set after reveal so a picture can hide the answer until then.
+
+| `viz` | extra fields on the version | picture |
+|---|---|---|
+| `co2temp`, `ppm`, `ph`, `usd` | see the Chapter 10 and 11 banks | |
+| `loaves` | `ref: [label, count]`, `lab`, `per` | rows of loaves for the slider value beside a fixed reference row |
+| `chain` | `mode?: 'fuel'`, `eff`, `wire?` (default 5), `blind?` | fuel → power plant → wires → outlet bars; default mode slides efficiency, `'fuel'` slides fuel burned; `blind` hides the outlet values and the heat lost until reveal |
+| `balance` | `left: [name, sub]`, `item: [name, unit]`, `per` | a beam balance: a fixed load on the left, a pile that grows with the slider on the right; the beam stays level until reveal, then tips |
+
+The checker draws every slider picture at `start` and at `answer`.
 
 ## Content rules (from the course's standing preferences)
 
