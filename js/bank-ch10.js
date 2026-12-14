@@ -167,7 +167,7 @@
           explain: 'The box is the <b>stock</b> of cod. The left pipe is the <b>inflow</b> of young fish; the upper pipe, beside the boat, is the <b>catch</b>; the lower pipe is <b>natural deaths</b>. When the catch outran the inflow, the stock fell until the fishery closed in 1992.' },
         { type: 'diagram', stem: 'Label the stock-and-flow diagram of a <b>lake</b>: drag each label onto the part it describes.', hint: 'Clouds sit outside the system. Valves set flow rates.',
           scene: LAKE_SCENE, labels: ['A source outside the system', 'Inflow: rivers and rain', 'Stock: water in the lake', 'Outflow: evaporation and the outlet river'],
-          slots: [{ x: 11, y: 64, ans: 0, hint: 'Left cloud' }, { x: 27.5, y: 66, ans: 1, hint: 'Left valve' }, { x: 50.5, y: 52, ans: 2, hint: 'The box' }, { x: 73, y: 66, ans: 3, hint: 'Right valve' }],
+          slots: [{ x: 11.4, y: 25, ans: 0, hint: 'Left cloud' }, { x: 27, y: 72, ans: 1, hint: 'Left valve' }, { x: 50.5, y: 52, ans: 2, hint: 'The box' }, { x: 74.5, y: 72, ans: 3, hint: 'Right valve' }],
           explain: 'The left <b>cloud</b> is a source outside the system, the left valve is the <b>inflow</b> (rivers and rain), the box is the <b>stock</b>, and the right valve is the <b>outflow</b> (evaporation and the outlet river).' },
         { type: 'mc', stem: 'In a stock-and-flow diagram, what does a <b>cloud</b> stand for?', hint: 'It is drawn at the ends of the pipes.',
           choices: ['A source or sink outside the system', 'A stock that is growing', 'Rain falling into the system', 'A feedback loop'], answer: 0,
@@ -368,7 +368,7 @@
       variants: [
         { type: 'diagram', stem: 'Label the nitrogen cycle: drag each process onto its numbered arrow.', hint: 'Arrow 1 brings nitrogen down from the air; arrow 4 returns it.',
           scene: N_SCENE, labels: ['Fixation', 'Ammonification', 'Nitrification', 'Denitrification'],
-          slots: [{ x: 12.6, y: 42, ans: 0, hint: 'Arrow 1' }, { x: 61.8, y: 67, ans: 1, hint: 'Arrow 2' }, { x: 73.7, y: 75, ans: 2, hint: 'Arrow 3' }, { x: 92, y: 50, ans: 3, hint: 'Arrow 4' }],
+          slots: [{ x: 12.6, y: 48.5, ans: 0, hint: 'Arrow 1' }, { x: 48.5, y: 64, ans: 1, hint: 'Arrow 2' }, { x: 73.7, y: 84, ans: 2, hint: 'Arrow 3' }, { x: 88.5, y: 53, ans: 3, hint: 'Arrow 4' }],
           explain: '1 <b>Fixation</b> pulls N₂ from the air; 2 <b>Ammonification</b> releases ammonium from dead matter; 3 <b>Nitrification</b> turns ammonium into nitrate; 4 <b>Denitrification</b> returns N₂ to the air.' },
         { type: 'match', stem: 'Match each process to what it does.', hint: 'Fix, release, convert, return.',
           pairs: [['Nitrogen fixation', 'Converts N₂ from the air into forms plants can absorb'], ['Ammonification', 'Breaks down waste and dead matter, releasing ammonium'], ['Nitrification', 'Converts ammonium into nitrite and then nitrate'], ['Denitrification', 'Returns nitrogen to the air as N₂']],
@@ -405,7 +405,7 @@
       variants: [
         { type: 'diagram', stem: 'Label the natural carbon cycle: drag each process onto its numbered arrow.', hint: 'Green goes into plants; red comes out. The blue pair is the sea surface.',
           scene: C_SCENE, labels: ['Photosynthesis', 'Respiration and decay', 'The ocean takes in and gives off CO₂', 'Shells sink and become limestone', 'Volcanoes return carbon to the air'],
-          slots: [{ x: 32, y: 20, ans: 0, hint: 'Arrow 1' }, { x: 46.3, y: 20.5, ans: 1, hint: 'Arrow 2' }, { x: 81.6, y: 32.6, ans: 2, hint: 'Arrow 3' }, { x: 89, y: 74, ans: 3, hint: 'Arrow 4' }, { x: 19.7, y: 15.8, ans: 4, hint: 'Arrow 5' }],
+          slots: [{ x: 31.6, y: 7, ans: 0, hint: 'Arrow 1' }, { x: 59.7, y: 20.5, ans: 1, hint: 'Arrow 2' }, { x: 90, y: 43.5, ans: 2, hint: 'Arrow 3' }, { x: 72.8, y: 74, ans: 3, hint: 'Arrow 4' }, { x: 13.2, y: 42, ans: 4, hint: 'Arrow 5' }],
           explain: '1 <b>Photosynthesis</b> and 2 <b>respiration and decay</b> are the fast loop on land; 3 is the <b>ocean exchange</b>; 4 <b>shells becoming limestone</b> and 5 <b>volcanoes</b> are the slow loop, over millions of years.' },
         { type: 'order', stem: 'Rank Earth’s carbon reservoirs from the <b>most</b> carbon to the <b>least</b>.', hint: 'Rock beats everything else by far; living plants hold the least.',
           items: ['Rocks (limestone and other carbonate rock)', 'Ocean', 'Fossil fuel deposits', 'Soils', 'Atmosphere', 'Plants'],

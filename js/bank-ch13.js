@@ -225,7 +225,7 @@
       variants: [
         { type: 'diagram', stem: 'Label the shale gas well: drag each label onto the part of the drawing it describes.', hint: 'The water layer is near the surface; the shale is far below it.',
           scene: FRACK_SCENE, labels: ['Drilling rig', 'Aquifer (groundwater)', 'Vertical section of the well', 'Shale layer', 'Horizontal lateral', 'Fractures held open by sand'],
-          slots: [{ x: 33, y: 6, ans: 0, hint: 'On the surface' }, { x: 62, y: 23, ans: 1, hint: 'Blue band' }, { x: 37, y: 53, ans: 2, hint: 'Straight down' }, { x: 86.8, y: 93, ans: 3, hint: 'Deep grey band' }, { x: 58, y: 63, ans: 4, hint: 'The sideways pipe' }, { x: 39.5, y: 93, ans: 5, hint: 'Red cracks' }],
+          slots: [{ x: 33, y: 6, ans: 0, hint: 'On the surface' }, { x: 62, y: 23, ans: 1, hint: 'Blue band' }, { x: 37, y: 53, ans: 2, hint: 'Straight down' }, { x: 86.8, y: 93, ans: 3, hint: 'Deep grey band' }, { x: 60.5, y: 63, ans: 4, hint: 'The sideways pipe' }, { x: 39.5, y: 93, ans: 5, hint: 'Red cracks' }],
           explain: 'The <b>rig</b> drills down through the <b>aquifer</b>, the <b>vertical section</b> turns into a <b>horizontal lateral</b> inside the <b>shale</b>, and high-pressure fluid opens <b>fractures</b> that sand holds open.' },
         { type: 'order', stem: 'Put the steps of fracking a well in order.', hint: 'Down, sideways, crack, flow.',
           items: ['Drill the well straight down', 'Turn and drill horizontally through the shale', 'Pump water, sand and chemicals at high pressure to fracture the rock', 'Oil or gas flows out through cracks held open by sand'],
