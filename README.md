@@ -15,6 +15,9 @@ Live site: <https://ryanpcornell.github.io/sos110-mastery/>
   pictures (CO₂ → temperature model, CO₂ record, pH and hydrogen ions, dollars per tonne), drag-to-build bar charts,
   diagram labeling, and building causal loop diagrams (pick pieces, draw + and − arrows, name the loop reinforcing or
   balancing).
+- **Keyboard:** every problem type can be answered without a mouse. Diagrams: Tab to a label, Enter, arrow keys to a box,
+  Enter. Charts to read: Tab to the chart, then arrow keys, Page Up/Down, Home/End. Sorting: Tab to a card, press its
+  box number. A chart in `js/charts.js` that students read values from must return `pts` as well as `hit`.
 - **Resources:** each concept has review notes, a figure, key terms and links to the exact lecture slides. They start
   folded (try first) and open on request, after a miss, or once the concept is mastered.
 - **Grades:** chapter grade = concepts mastered ÷ 20. The gradebook shows status, every try, mastery dates, first-try

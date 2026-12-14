@@ -51,10 +51,11 @@ const WG = (function () {
 
   /* ── fill in the blank(s): text uses {{0}}, {{1}} ── */
   function fill(q, host, ctx) {
-    // optional chart to read from: chart, chartOpts, cap, src. The pointer shows the exact value underneath; a click pins it.
+    // optional chart to read from: chart, chartOpts, cap, src. The pointer shows the exact value; a click pins it. With the keyboard the chart
+    // is a slider: arrow keys move one point, Page Up/Down at least ten (1/25 of a long record), Home/End to the ends, and letters find a name where points have names.
     const C = q.chart ? CH[q.chart](q.chartOpts || {}) : null;
     host.innerHTML = (C ? `<div class="qfig">${q.cap ? `<div class="cap">${q.cap}</div>` : ''}<div class="readable" data-plot>${C.svg}</div>${q.src ? `<div class="src">${q.src}</div>` : ''}</div>`
-        + `<p class="calcnote" data-read>${C.hit ? 'Move the pointer across the chart to read its values, then fill in the blanks.' : 'Read the chart, then fill in the blanks.'}</p>` : '')
+        + `<p class="calcnote" data-read>${C.hit ? `Move the pointer across the chart to read its values, then fill in the blanks. With the keyboard: Tab to the chart and use the arrow keys. Page Up and Page Down move faster${C.names ? ', and typing a name jumps to it' : ', and Home and End go to either side'}.` : 'Read the chart, then fill in the blanks.'}</p>` : '')
       + `<div class="fill">${q.text.replace(/\{\{(\d+)\}\}/g, (m, i) => { const b = q.blanks[+i];
       return `<input class="blank" data-b="${i}" inputmode="${b.num !== undefined ? 'decimal' : 'text'}" autocomplete="off" spellcheck="false" aria-label="Blank ${+i + 1}" style="--w:${b.w || (b.num !== undefined ? 6 : 10)}ch">${b.unit ? `<span class="unit">${b.unit}</span>` : ''}`; })}</div>`
       + (q.note ? `<div class="calcnote">${q.note}</div>` : '');
@@ -67,11 +68,21 @@ const WG = (function () {
         return `<g class="pickmark ${cls}"><path d="M${m.x} ${C.f.t}V${C.f.b}" stroke="${color}" stroke-width="1.2" stroke-dasharray="3 3"/><circle cx="${m.x}" cy="${m.y}" r="6" fill="${color}" stroke="#fffdf6" stroke-width="2.5"/>`
           + `<rect x="${left}" y="${ty}" width="${w}" height="22" rx="11" fill="${color}"/><text class="picktip" x="${left + w / 2}" y="${ty + 15}" text-anchor="middle">${esc(lbl)}</text></g>`; };
       let pinned = '';
+      const plot = $('[data-plot]', host), P = C.pts, read = $('[data-read]', host); const far = Math.max(10, Math.ceil(P.length / 25)); let k = 0, typed = '', typedAt = 0;
+      const set = (i, how) => { k = Math.max(0, Math.min(P.length - 1, i)); plot.setAttribute('aria-valuenow', k + 1); plot.setAttribute('aria-valuetext', P[k].label);
+        if (how) { pinned = tip(P[k], 'pin', '#8a6a2f'); g.innerHTML = pinned; read.innerHTML = `${how}: <b>${esc(P[k].label)}</b>. ${how === 'Pinned' ? 'Move the pointer to keep reading, or click elsewhere on the chart.' : 'Use the arrow keys to keep reading, then Tab to the blanks.'}`; } };
+      Object.entries({ tabindex: 0, role: 'slider', 'aria-label': svg.getAttribute('aria-label') + '. Use the arrow keys to read its values.', 'aria-valuemin': 1, 'aria-valuemax': P.length }).forEach(([a, v]) => plot.setAttribute(a, v)); set(0);
+      plot.addEventListener('focus', () => { if (plot.matches(':focus-visible')) set(k, 'Reading'); });
+      plot.addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const to = { ArrowRight: k + 1, ArrowUp: k + 1, ArrowLeft: k - 1, ArrowDown: k - 1, PageUp: k + far, PageDown: k - far, Home: 0, End: P.length - 1 }[e.key];
+        if (to !== undefined) set(to, 'Reading');
+        else if (C.names && /^[a-z ]$/i.test(e.key)) { const now = Date.now(); typed = (now - typedAt < 1200 ? typed : '') + e.key.toLowerCase(); typedAt = now; const i = P.findIndex(t => t.label.toLowerCase().startsWith(typed)); if (i >= 0) set(i, 'Reading'); }
+        else return;
+        e.preventDefault(); e.stopPropagation(); });
       const inside = p => p.x >= C.f.l - 6 && p.x <= C.f.r + 6;
       svg.addEventListener('pointermove', e => { const p = toSvg(e); g.innerHTML = pinned + (inside(p) ? tip(C.hit(p.x, p.y), 'hov', '#3b3222') : ''); });
       svg.addEventListener('pointerleave', () => { g.innerHTML = pinned; });
-      svg.addEventListener('click', e => { const p = toSvg(e); if (!inside(p)) return; const t = C.hit(p.x, p.y); pinned = tip(t, 'pin', '#8a6a2f'); g.innerHTML = pinned;
-        $('[data-read]', host).innerHTML = `Pinned: <b>${esc(t.label)}</b>. Move the pointer to keep reading, or click elsewhere on the chart.`; });
+      svg.addEventListener('click', e => { const p = toSvg(e); if (!inside(p)) return; const t = C.hit(p.x, p.y); set(P.findIndex(x => x.label === t.label && x.x === t.x && x.y === t.y), 'Pinned'); });
     }
     const good = (b, v) => b.num !== undefined ? (Math.abs(num(v) - b.num) <= (b.tol || 0) + 1e-9) : (b.accept || []).some(a => norm(a) === norm(v));
     const show = b => b.num !== undefined ? (b.show || String(b.num)) : b.accept[0];
@@ -153,7 +164,7 @@ const WG = (function () {
     const items = shuffle(q.items.map((it, i) => i), ctx.rng); let locked = false;
     host.innerHTML = `<div class="bins"><div class="pool" data-zone="pool" aria-label="Cards to sort">${items.map(i => `<span class="chip" tabindex="0" data-i="${i}">${q.items[i].t}</span>`).join('')}</div>`
       + `<div class="binrow" style="--n:${q.bins.length}">${q.bins.map((b, k) => `<div class="bin" data-zone="${k}" style="--c:${b.c || 'var(--ink)'}"><div class="bh"><i></i>${b.name}</div><div class="bb"></div></div>`).join('')}</div></div>`
-      + `<p class="calcnote" style="margin-top:10px">Drag each card into a box, or click a card and then click a box.</p>`;
+      + `<p class="calcnote" style="margin-top:10px">Drag each card into a box, or click a card and then click a box. With the keyboard: Tab to a card and press the number of its box, counting from the left.</p>`;
     const place = (chip, zone) => { const target = zone.dataset.zone === 'pool' ? zone : $('.bb', zone); target.appendChild(chip); };
     dnd(host, ctx, { zoneSel: '[data-zone]', place, canDrag: () => !locked });
     host.addEventListener('keydown', e => { const c = e.target.closest('.chip'); if (!c || locked) return; const n = +e.key; if (n >= 1 && n <= q.bins.length) { place(c, $(`[data-zone="${n - 1}"]`, host)); ctx.changed(); c.focus(); } });
@@ -298,22 +309,52 @@ const WG = (function () {
     };
   }
 
-  /* ── label a diagram: drop each label in its slot ── */
+  /* ── label a diagram: drop each label in its slot ──
+     Keyboard: Tab to a label, Enter picks it up, the arrow keys move between boxes, Enter puts it down, Esc lets go, Delete takes
+     a label off. A placed label is reached through its box, so each box is a single Tab stop. */
   function diagram(q, host, ctx) {
     const labs = shuffle(q.labels.map((l, i) => i), ctx.rng); let locked = false;
-    host.innerHTML = `<div class="qfig dg"><div style="position:relative">${q.scene}${q.slots.map((s, k) => `<div class="slot" data-zone="${k}" style="left:${s.x}%;top:${s.y}%">${s.hint || 'Drop a label here'}</div>`).join('')}</div>`
-      + `<div class="pool tray" data-zone="pool">${labs.map(i => `<span class="chip" data-i="${i}">${q.labels[i]}</span>`).join('')}</div></div><p class="calcnote">Drag each label onto the diagram, or click a label and then click a dashed box.</p>`;
-    const place = (chip, zone) => {
-      if (zone.dataset.zone === 'pool') { zone.appendChild(chip); return; }
-      const old = $('.chip', zone); if (old && old !== chip) $('.tray', host).appendChild(old);
-      zone.textContent = ''; zone.appendChild(chip);
+    host.innerHTML = `<div class="qfig dg"><div style="position:relative">${q.scene}${q.slots.map((s, k) => `<div class="slot" role="button" data-zone="${k}" style="left:${s.x}%;top:${s.y}%"></div>`).join('')}</div>`
+      + `<div class="pool tray" data-zone="pool" role="group" aria-label="Labels to place">${labs.map(i => `<span class="chip" data-i="${i}">${q.labels[i]}</span>`).join('')}</div></div>`
+      + `<p class="calcnote">Drag each label onto the diagram, or click a label and then click a dashed box. With the keyboard: Tab to a label and press Enter, choose a box with the arrow keys, and press Enter again. Delete takes a label off.</p><div class="sr-only" role="status" data-say></div>`;
+    const tray = $('.tray', host), slots = $$('.slot', host), hint = k => q.slots[k].hint || 'Drop a label here';
+    const held = () => $('.chip.pick', host), words = c => c.textContent.trim(), say = t => { $('[data-say]', host).textContent = t; };
+    const sync = () => {
+      const h = held();
+      $$('.chip', tray).forEach(c => { c.tabIndex = locked ? -1 : 0; c.setAttribute('role', 'button'); c.setAttribute('aria-pressed', c === h); });
+      slots.forEach((s, k) => { const c = $('.chip', s);
+        if (c) ['role', 'tabindex', 'aria-pressed'].forEach(x => c.removeAttribute(x)); else if (s.textContent !== hint(k)) s.textContent = hint(k);
+        s.tabIndex = !locked && (h || c) ? 0 : -1; s.setAttribute('aria-label', `Box ${k + 1} of ${slots.length}, ${hint(k)}: ${c ? words(c) : 'empty'}`); });
     };
-    dnd(host, ctx, { zoneSel: '[data-zone]', place, canDrag: () => !locked });
+    const place = (chip, zone) => {
+      if (zone !== tray) { const old = $('.chip', zone); if (old && old !== chip) tray.appendChild(old); zone.textContent = ''; }
+      zone.appendChild(chip); sync();
+    };
+    const D = dnd(host, ctx, { zoneSel: '[data-zone]', place, canDrag: () => !locked });
+    host.addEventListener('click', () => { if (!locked) sync(); });
+    const lift = c => { D.pick(c); sync(); const at = c.closest('.slot') || slots.find(s => !$('.chip', s)) || slots[0]; at.focus(); say(`${words(c)} picked up. Choose a box with the arrow keys, then press Enter.`); };
+    const letGo = c => { D.pick(null); sync(); (c.closest('.slot') || c).focus(); say(`${words(c)} put back.`); };
+    host.addEventListener('keydown', e => {
+      if (locked || e.metaKey || e.ctrlKey || e.altKey) return;
+      const s = e.target.closest('.slot'), c = s ? $('.chip', s) : e.target.closest('.chip'), h = held(); if (!s && !c) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (h && c === h) letGo(h);
+        else if (h && s) { const k = slots.indexOf(s); D.pick(null); place(h, s); ctx.changed(); const next = $('.chip', tray); (next || s).focus(); say(`${words(h)} placed on ${hint(k)}.${next ? '' : ' Every box has a label. Tab to Check answer when you are ready.'}`); }
+        else if (c) lift(c);
+      } else if (s && /^Arrow/.test(e.key)) {
+        const open = slots.filter(x => x.tabIndex === 0), n = open.length; open[(open.indexOf(s) + (/Right|Down/.test(e.key) ? 1 : n - 1)) % n].focus();
+      } else if (e.key === 'Escape' && h) letGo(h);
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && s && c) { D.pick(null); place(c, tray); ctx.changed(); c.focus(); say(`${words(c)} taken off the diagram.`); }
+      else return;
+      e.preventDefault(); e.stopPropagation();          // Enter would otherwise also press Check answer
+    });
+    sync();
     return {
-      ready: () => $$('.slot', host).every(s => $('.chip', s)),
-      check() { let ok = true; $$('.slot', host).forEach(s => { const c = $('.chip', s), r = c && +c.dataset.i === q.slots[+s.dataset.zone].ans; s.classList.add(r ? 'right' : 'wrong'); if (!r) ok = false; }); return { ok }; },
+      ready: () => slots.every(s => $('.chip', s)),
+      check() { let ok = true; slots.forEach((s, k) => { const c = $('.chip', s), r = c && +c.dataset.i === q.slots[k].ans; s.classList.add(r ? 'right' : 'wrong');
+        s.setAttribute('aria-label', s.getAttribute('aria-label') + (r ? ', correct' : `, not correct. Correct label: ${String(q.labels[q.slots[k].ans]).replace(/<[^>]+>/g, '')}`)); if (!r) ok = false; }); return { ok }; },
       reveal() { $$('.slot.wrong', host).forEach(s => { s.title = 'Correct: ' + q.labels[q.slots[+s.dataset.zone].ans]; s.insertAdjacentHTML('beforeend', `<div style="font:700 11px Inter;color:#2f7a40;margin-top:3px">→ ${q.labels[q.slots[+s.dataset.zone].ans]}</div>`); }); },
-      lock() { locked = true; },
+      lock() { locked = true; D.pick(null); $$('.chip', tray).concat(slots).forEach(x => { x.tabIndex = -1; }); },
     };
   }
 

@@ -1,6 +1,6 @@
 /* SOS 110 Mastery: hand-drawn SVG charts (ink line, watercolor wash, a little pen wobble), built from the
    same data as the Chapter 11 deck. Every chart returns {svg, f, hit} so the "pick" questions can turn a click
-   into a data point. */
+   into a data point. Charts whose values can be read also return pts: every point from left to right, for the keyboard. */
 const CH = (function () {
   const D = window.CH11_DATA;
   const INK = '#3b3222', RED = '#a8483f', NAVY = '#2c3c50', SEA = '#4f7488', GOLD = '#8a6a2f', GRN = '#2f7a40';
@@ -67,9 +67,10 @@ const CH = (function () {
     }
     s += xaxis(f, [-800000, -600000, -400000, -200000, 2025], v => v > 0 ? 'today' : (-v).toLocaleString());
     s += T((f.l + f.r) / 2, f.H - 6, 'years ago', 'ch-lab', 'middle');
+    const read = q => ({ x: q[0], y: q[1], label: (q[0] < 0 ? Math.round(-q[0] / 1000).toLocaleString() + ',000 years ago' : q[0]) + ': ' + Math.round(q[1]) + ' ppm' });
     return {
       svg: wrap(f, p, s, 'Atmospheric carbon dioxide over the last 800,000 years'), f,
-      hit: (x) => { const yr = f.ix(x); const q = nearest(D.co2, yr); return { x: q[0], y: q[1], label: (q[0] < 0 ? Math.round(-q[0] / 1000).toLocaleString() + ',000 years ago' : q[0]) + ': ' + Math.round(q[1]) + ' ppm' }; },
+      pts: D.co2.map(read), hit: x => read(nearest(D.co2, f.ix(x))),
       mark: (t) => ({ x: f.X(t.x), y: f.Y(t.y) }),
     };
   }
@@ -82,8 +83,9 @@ const CH = (function () {
     s += `<path d="${ln}L${f.r},${f.b}L${f.l},${f.b}Z" fill="#c58b72" opacity=".42"/>`;
     s += `<path d="${ln}" fill="none" stroke="#86433d" stroke-width="2.3" stroke-linejoin="round" filter="url(#${p}N)"/>`;
     s += xaxis(f, [1750, 1800, 1850, 1900, 1950, 2000]);
+    const read = q => { return { x: q[0], y: q[1], label: q[0] + ': ' + q[1].toFixed(1) + ' billion t' }; };
     return { svg: wrap(f, p, s, 'Yearly carbon dioxide emissions from fossil fuels and industry, 1750 to 2024'), f,
-      hit: x => { const q = nearest(D.emis, f.ix(x)); return { x: q[0], y: q[1], label: q[0] + ': ' + q[1].toFixed(1) + ' billion t' }; },
+      pts: D.emis.map(read), hit: x => read(nearest(D.emis, f.ix(x))),
       mark: t => ({ x: f.X(t.x), y: f.Y(t.y) }) };
   }
 
@@ -97,8 +99,9 @@ const CH = (function () {
     s += `<path d="M${f.l} ${r1(f.Y(0))}H${f.r}" stroke="${INK}" stroke-width="1.4"/>` + T(f.l + 4, f.Y(0) + 15, '1861–1890 average', 'ch-ann');
     if (!o.noParis) s += `<path d="M${f.l} ${r1(f.Y(1.5))}H${f.r}" stroke="#86433d" stroke-width="1.3" stroke-dasharray="7 5"/>` + T(f.l + 4, f.Y(1.5) - 6, '1.5 °C', 'ch-ann');
     s += xaxis(f, [1850, 1875, 1900, 1925, 1950, 1975, 2000, 2025]);
+    const read = q => { return { x: q[0], y: q[1], label: q[0] + ': ' + (q[1] >= 0 ? '+' : '−') + Math.abs(q[1]).toFixed(2) + ' °C' }; };
     return { svg: wrap(f, p, s, 'Global average temperature each year, 1850 to 2025, compared with 1861 to 1890'), f,
-      hit: x => { const q = nearest(d, f.ix(x)); return { x: q[0], y: q[1], label: q[0] + ': ' + (q[1] >= 0 ? '+' : '−') + Math.abs(q[1]).toFixed(2) + ' °C' }; },
+      pts: d.map(read), hit: x => read(nearest(d, f.ix(x))),
       mark: t => ({ x: f.X(t.x), y: f.Y(Math.max(t.y, 0)) - 2 }) };
   }
 
@@ -110,8 +113,9 @@ const CH = (function () {
     d.forEach(q => { s += `<rect x="${r1(f.X(q[0]) - bw * .33)}" y="${r1(f.Y(q[1]))}" width="${r1(bw * .66)}" height="${r1(f.b - f.Y(q[1]))}" rx="2" fill="#b3c0c8" filter="url(#${p}W)"/>`; });
     s += `<path class="ch-axis" d="M${f.l} ${f.b}H${f.r}"/>`;
     d.forEach(q => { s += T(f.X(q[0]), f.b + 18, q[0] === d[0][0] || q[0] === d[d.length - 1][0] ? q[0] : "'" + String(q[0]).slice(2), 'ch-tick', 'middle'); });
+    const read = q => { return { x: q[0], y: q[1], label: q[0] + ': ' + q[1] + ' deaths' }; };
     return { svg: wrap(f, p, s, 'Heat-related deaths in Maricopa County each year, 2014 to 2025'), f,
-      hit: x => { const q = nearest(d, f.ix(x)); return { x: q[0], y: q[1], label: q[0] + ': ' + q[1] + ' deaths' }; },
+      pts: d.map(read), hit: x => read(nearest(d, f.ix(x))),
       mark: t => ({ x: f.X(t.x), y: f.Y(t.y) }) };
   }
 
@@ -124,8 +128,9 @@ const CH = (function () {
     s += `<path d="${path(pts, f)}" fill="none" stroke="#86433d" stroke-width="2.2" stroke-linejoin="round" filter="url(#${p}N)"/>`;
     s += xaxis(f, [-400, -300, -200, -100, 0], v => v ? (-v) + ' Myr' : 'today');
     s += T((f.l + f.r) / 2, f.H - 6, 'millions of years ago', 'ch-lab', 'middle');
+    const read = q => { return { x: -q[0], y: q[2], age: q[0], label: (q[0] < 1 ? Math.round(q[0] * 1000) + ' thousand years ago' : Math.round(q[0]) + ' million years ago') + ': about ' + Math.round(q[2]) + ' °C' }; };
     return { svg: wrap(f, p, s, 'Global average surface temperature over the last 485 million years'), f,
-      hit: x => { const q = nearest(d, -f.ix(x)); return { x: -q[0], y: q[2], age: q[0], label: (q[0] < 1 ? Math.round(q[0] * 1000) + ' thousand years ago' : Math.round(q[0]) + ' million years ago') + ': about ' + Math.round(q[2]) + ' °C' }; },
+      pts: d.map(read), hit: x => read(nearest(d, -f.ix(x))),
       mark: t => ({ x: f.X(t.x), y: f.Y(t.y) }) };
   }
 
@@ -175,9 +180,9 @@ const CH = (function () {
     if (!o.hideEnds) { ends.sort((a, b) => a[0] - b[0]); for (let i = 1; i < ends.length; i++) ends[i][0] = Math.max(ends[i][0], ends[i - 1][0] + 15); ends.forEach(e => { s += T(f.r + 6, e[0], e[1], 'ch-tick'); }); }
     s += xaxis(f, [1961, 1980, 2000, 2024]) + legendRow(f, S.map(x => [x[0], x[2], x[3]]), 18);
     const yrs = C.prod.map(q => q[0]);
+    const read = yr => { const v = k => at(C[k], yr); return { x: yr, y: v('prod'), label: `${yr}: production ${pct(v('prod'))}, yield ${pct(v('yld'))}, land ${pct(v('land'))}` + (v('pop') !== null ? `, population ${pct(v('pop'))}` : '') }; };
     return { svg: wrap(f, p, s, `Change in cereal production, yield, land used and population since 1961, ${o.where === 'usa' ? 'United States' : 'world'}`), f,
-      hit: x => { const yr = nearest(yrs, f.ix(x), v => v), v = k => at(C[k], yr);
-        return { x: yr, y: v('prod'), label: `${yr}: production ${pct(v('prod'))}, yield ${pct(v('yld'))}, land ${pct(v('land'))}` + (v('pop') !== null ? `, population ${pct(v('pop'))}` : '') }; },
+      pts: yrs.map(read), hit: x => read(nearest(yrs, f.ix(x), v => v)),
       mark: t => ({ x: f.X(t.x), y: f.Y(t.y) }) };
   }
 
@@ -189,9 +194,10 @@ const CH = (function () {
     s += `<path d="${path(hi, f)}${path(lo.slice().reverse(), f).replace('M', 'L')}Z" fill="#6f8f2f" opacity=".75"/>`;
     s += `<path d="${path(lo, f)}L${r1(f.X(2023))},${f.b}L${f.l},${f.b}Z" fill="#d9cfb3"/>` + `<path d="${path(hi, f)}" fill="none" stroke="${INK}" stroke-width="1.4"/>`;
     s += T(f.X(1975), f.Y(1.6), 'Fed without it', 'ch-lab', 'middle') + T(f.X(2008), f.Y(5.2), 'Fed by synthetic nitrogen', 'ch-lab', 'middle') + xaxis(f, [1900, 1925, 1950, 1975, 2000, 2023]);
+    const read = q => { const tot = q[1] + q[2];
+        return { x: q[0], y: tot, label: `${q[0]}: ${tot.toFixed(2)} bn people; ${q[2].toFixed(2)} bn fed by synthetic N (${Math.round(q[2] / tot * 100)}%)` }; };
     return { svg: wrap(f, p, s, 'World population fed with and without synthetic nitrogen fertilizer, 1900 to 2023'), f,
-      hit: x => { const q = nearest(d, f.ix(x)), tot = q[1] + q[2];
-        return { x: q[0], y: tot, label: `${q[0]}: ${tot.toFixed(2)} bn people; ${q[2].toFixed(2)} bn fed by synthetic N (${Math.round(q[2] / tot * 100)}%)` }; },
+      pts: d.map(read), hit: x => read(nearest(d, f.ix(x))),
       mark: t => ({ x: f.X(t.x), y: f.Y(t.y) }) };
   }
 
@@ -204,9 +210,11 @@ const CH = (function () {
     d.forEach(q => { s += `<circle cx="${r1(f.X(L(q[2])))}" cy="${r1(f.Y(q[1]))}" r="4.2" fill="${REGIONS[q[3]] || GOLD}" opacity=".85" stroke="#fffdf6" stroke-width=".8"/>`; });
     s += xaxis(f, [1000, 3000, 10000, 30000, 100000].map(L), v => '$' + Math.round(Math.pow(10, v)).toLocaleString()) + T((f.l + f.r) / 2, f.H - 6, 'GDP per person (log scale)', 'ch-lab', 'middle');
     let lx = f.l; Object.entries(REGIONS).forEach(([n, c]) => { s += `<circle cx="${lx + 5}" cy="14" r="5" fill="${c}"/>` + T(lx + 14, 18, n, 'ch-tick'); lx += 26 + n.length * 6.4; });
+    const read = q => ({ x: L(q[2]), y: q[1], label: `${q[0]}: ${Math.round(q[1])} kg per person, $${q[2].toLocaleString()}` });
     return { svg: wrap(f, p, s, 'Meat supply per person against GDP per person, 2023, one dot per country'), f,
+      names: 1, pts: d.slice().sort((a, b) => a[2] - b[2]).map(read),
       hit: (x, y) => { let best = d[0], bd = Infinity; d.forEach(q => { const dd = Math.hypot(f.X(L(q[2])) - x, y === undefined ? 0 : f.Y(q[1]) - y); if (dd < bd) { bd = dd; best = q; } });
-        return { x: L(best[2]), y: best[1], label: `${best[0]}: ${Math.round(best[1])} kg per person, $${best[2].toLocaleString()}` }; },
+        return read(best); },
       mark: t => ({ x: f.X(t.x), y: f.Y(t.y) }) };
   }
 
@@ -220,9 +228,10 @@ const CH = (function () {
       s += `<path d="${path(top, f)}${path(base.slice().reverse(), f).replace('M', 'L')}Z" fill="${c}" opacity=".88"/>`; base = top; });
     s += grid(f, [0, 25, 50, 75, 100], v => v + '%') + xaxis(f, [1850, 1875, 1900, 1925, 1950, 1975, 2000, 2025]);
     let lx = f.l; FUELS.forEach(([n, c]) => { s += `<rect x="${lx}" y="8" width="12" height="12" rx="2" fill="${c}"/>` + T(lx + 17, 18, n, 'ch-tick'); lx += 28 + n.length * 6.4; });
+    const read = q => { const r = v => Math.round(v);
+        return { x: q[0], y: 100 - q[5], label: `${q[0]}: wood ${r(q[1])}%, coal ${r(q[2])}%, petroleum ${r(q[3])}%, gas ${r(q[4])}%, other ${r(q[5])}%` }; };
     return { svg: wrap(f, p, s, 'Share of U.S. energy from wood, coal, petroleum, natural gas, and nuclear and renewables, 1850 to 2025'), f,
-      hit: x => { const q = nearest(d, f.ix(x)), r = v => Math.round(v);
-        return { x: q[0], y: 100 - q[5], label: `${q[0]}: wood ${r(q[1])}%, coal ${r(q[2])}%, petroleum ${r(q[3])}%, gas ${r(q[4])}%, other ${r(q[5])}%` }; },
+      pts: d.map(read), hit: x => read(nearest(d, f.ix(x))),
       mark: t => ({ x: f.X(t.x), y: f.Y(t.y) }) };
   }
 
@@ -233,9 +242,9 @@ const CH = (function () {
     let s = grid(f, [0, 500, 1000, 1500], v => v.toLocaleString()) + T(4, f.t - 10, 'billion barrels', 'ch-tick');
     d.forEach(q => { s += `<rect x="${r1(f.X(q[0]) - bw * .36)}" y="${r1(f.Y(q[1]))}" width="${r1(bw * .72)}" height="${r1(f.b - f.Y(q[1]))}" fill="#3e4a52" opacity=".8"/>`; });
     s += xaxis(f, [1980, 1990, 2000, 2010, 2020]) + T(f.l + 8, f.t + 14, 'Proved oil reserves at the end of each year', 'ch-ann');
+    const read = q => { return { x: q[0], y: q[1], label: `${q[0]}: reserves ${Math.round(q[1]).toLocaleString()} bn bbl, use ${q[2].toFixed(1)} bn bbl a year` + (o.noRP ? '' : `, ${Math.round(q[1] / q[2])} years left`) }; };
     return { svg: wrap(f, p, s, 'World proved oil reserves each year, 1980 to 2020'), f,
-      hit: x => { const q = nearest(d, f.ix(x));
-        return { x: q[0], y: q[1], label: `${q[0]}: reserves ${Math.round(q[1]).toLocaleString()} bn bbl, use ${q[2].toFixed(1)} bn bbl a year` + (o.noRP ? '' : `, ${Math.round(q[1] / q[2])} years left`) }; },
+      pts: d.map(read), hit: x => read(nearest(d, f.ix(x))),
       mark: t => ({ x: f.X(t.x), y: f.Y(t.y) }) };
   }
 
