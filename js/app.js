@@ -252,7 +252,7 @@
     };
     document.addEventListener('keydown', onKey); cleanup.push(() => document.removeEventListener('keydown', onKey));
   }
-  const TYPE = { mc: 'Multiple choice', multi: 'Select all that apply', fill: 'Fill in the blank', order: 'Put in order', bins: 'Sort', match: 'Match', slider: 'Interactive slider', pick: 'Read the chart', slice: 'Read the chart', bars: 'Build the chart', figmc: 'Choose the figure', diagram: 'Label the diagram', loop: 'Build the loop' };
+  const TYPE = { mc: 'Multiple choice', multi: 'Select all that apply', fill: 'Fill in the blank', order: 'Put in order', bins: 'Sort', match: 'Match', slider: 'Interactive slider', pick: 'Read the chart', slice: 'Read the chart', bars: 'Build the chart', figmc: 'Choose the figure', diagram: 'Label the diagram', loop: 'Build the loop', lab: 'Interactive lab' };
   function railHTML(ch, idx) {
     const cs = chState(ch.id), s = stats(ch);
     return `<div class="rh"><b>Chapter ${ch.num}</b><span>${s.mastered}/${s.n}</span></div>` + ch.sections.map(sec => `<div class="rs" style="--c:${sec.c}">${sec.id} ${sec.title}</div>`

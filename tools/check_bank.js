@@ -11,7 +11,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..'), JS = path.join(ROOT, 'js');
 const only = process.argv[2];
 
-const TYPES = ['mc', 'multi', 'fill', 'order', 'bins', 'match', 'slider', 'pick', 'slice', 'bars', 'figmc', 'diagram', 'loop'];
+const TYPES = ['mc', 'multi', 'fill', 'order', 'bins', 'match', 'slider', 'pick', 'slice', 'bars', 'figmc', 'diagram', 'loop', 'lab'];
 let errors = 0, warnings = 0;
 
 function sandbox() {
@@ -28,6 +28,7 @@ function checkChapter(chId) {
   // every data file, as in the browser (a chapter may use another chapter's chart, e.g. Ch10's ppm slider)
   fs.readdirSync(JS).filter(f => /^data-ch\d+\.js$/.test(f)).forEach(f => load(ctx, path.join(JS, f)));
   load(ctx, path.join(JS, 'charts.js'));
+  load(ctx, path.join(JS, 'labs.js'));
   load(ctx, path.join(JS, 'widgets.js'));
   vm.runInContext('this.CH = CH; this.WG = WG;', ctx);       // top-level const bindings are not properties of the sandbox
   load(ctx, path.join(JS, `bank-${chId}.js`));
@@ -73,7 +74,7 @@ function checkChapter(chId) {
   });
   where.length = 1;
   console.log(`  ${(ch.concepts || []).length} concepts, ${(ch.concepts || []).reduce((a, c) => a + (c.variants || []).length, 0)} versions; types: ${Object.entries(typesUsed).map(([k, n]) => k + ' ' + n).join(', ')}`);
-  const visual = ['slider', 'pick', 'slice', 'bars', 'figmc', 'diagram', 'loop'].reduce((a, k) => a + (typesUsed[k] || 0), 0);
+  const visual = ['slider', 'pick', 'slice', 'bars', 'figmc', 'diagram', 'loop', 'lab'].reduce((a, k) => a + (typesUsed[k] || 0), 0);
   if (visual < 8) warn(`only ${visual} visual/interactive versions (aim for 10+ per chapter)`);
 }
 
@@ -84,7 +85,7 @@ function checkVariant(ctx, v, err, warn) {
   if (!TYPES.includes(v.type)) { err(`unknown type "${v.type}" (known: ${TYPES.join(', ')})`); return; }
   if (!v.stem) err('needs stem');
   if (!v.explain) err('needs explain (shown after every answer, right or wrong)');
-  if (!v.hint) warn('no hint');
+  if (v.hint && /\d/.test(v.hint.replace(/Slide \d+/g, ''))) warn('hint contains a number: make sure it does not give the answer away');
   const t = v.type;
   if (t === 'mc') {
     if (!Array.isArray(v.choices) || v.choices.length < 3) err('needs 3+ choices');
@@ -116,6 +117,21 @@ function checkVariant(ctx, v, err, warn) {
   } else if (t === 'match') {
     if (!Array.isArray(v.pairs) || v.pairs.length < 3) err('needs 3+ pairs [left, right]');
     else { if (v.pairs.some(p => !p[0] || !p[1])) err('every pair needs two sides'); if (new Set(v.pairs.map(p => p[1])).size !== v.pairs.length) err('right-hand sides must be distinct'); }
+  } else if (t === 'lab') {
+    if (!ctx.MB_LABS || typeof ctx.MB_LABS[v.lab] !== 'function') err(`lab "${v.lab}" is not in labs.js (${Object.keys(ctx.MB_LABS || {}).join(', ')})`);
+    const cs = v.controls || []; if (!cs.length) err('needs controls: [{ id, label, min, max, step, start } or { id, label, opts, start }]');
+    const at = (c, x) => c.opts ? Number.isInteger(x) && x >= 0 && x < c.opts.length : typeof x === 'number' && x >= c.min - 1e-9 && x <= c.max + 1e-9 && Math.abs((x - c.min) / c.step - Math.round((x - c.min) / c.step)) < 1e-6;
+    cs.forEach(c => { if (!c.id || !c.label) err('every control needs id and label'); if (!c.opts && [c.min, c.max, c.step].some(x => typeof x !== 'number')) err(`control ${c.id}: needs min, max and step (or opts)`); if (!at(c, c.start)) err(`control ${c.id}: start must be a valid setting`); });
+    if (v.choices) { if (!v.ask) err('a lab with choices needs ask (the question under the scene)'); if (v.choices.length < 3) err('needs 3+ choices'); else if (!inRange(v.answer, v.choices)) err('answer must be the index of the correct choice'); }
+    else {
+      const ok = v.ok || {}, ids = Object.keys(ok), byId = Object.fromEntries(cs.map(c => [c.id, c]));
+      if (!ids.length) err('needs ok: { controlId: [low, high] } (or choices + answer)');
+      ids.forEach(id => { if (!byId[id]) err(`ok names "${id}", which is not a control`); });
+      const fits = vals => ids.every(id => vals[id] >= ok[id][0] - 1e-9 && vals[id] <= ok[id][1] + 1e-9);
+      if (!v.show || !ids.every(id => id in v.show && at(byId[id] || {}, v.show[id]))) err('needs show: a valid setting for every control in ok');
+      else if (!fits(v.show)) err('show must itself be inside ok');
+      if (fits(Object.fromEntries(cs.map(c => [c.id, c.start])))) err('the starting settings are already correct');
+    }
   } else if (t === 'slider') {
     if (!ctx.WG.VIZ[v.viz]) err(`viz "${v.viz}" is not in WG.VIZ (${Object.keys(ctx.WG.VIZ).join(', ')})`);
     else { try { ctx.WG.VIZ[v.viz](v.start, v); ctx.WG.VIZ[v.viz](v.answer, v, { show: v.answer }); } catch (e) { err(`viz "${v.viz}" fails to draw with this version's fields: ${e.message}`); } }

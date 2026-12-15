@@ -585,6 +585,54 @@ const WG = (function () {
     };
   }
 
+  /* ── an animated lab (labs.js): controls drive a live scene. Answer either with the controls themselves
+     (ok: { id: [low, high] } for every control that matters, show: the values to display after a miss) or with a
+     question under the scene (ask + choices + answer). ── */
+  function lab(q, host, ctx) {
+    const L = window.MB_LABS[q.lab], vals = {}; q.controls.forEach(c => { vals[c.id] = c.start; });
+    let touched = false, locked = false, pick = null;
+    const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const dec = c => (String(c.step).split('.')[1] || '').length, shown = (c, v) => c.opts ? c.opts[v] : (+v).toFixed(dec(c)) + (c.unit ? ' ' + c.unit : '');
+    const ctl = c => c.opts
+      ? `<div class="lab-ctl"><span class="lab-l">${c.label}</span><div class="seg" role="radiogroup" aria-label="${esc(c.label)}">${c.opts.map((o, i) => `<button type="button" role="radio" aria-checked="${i === c.start}" class="${i === c.start ? 'on' : ''}" data-c="${c.id}" data-v="${i}">${o}</button>`).join('')}</div></div>`
+      : `<label class="lab-ctl"><span class="lab-l">${c.label} <b data-out="${c.id}">${shown(c, c.start)}</b></span><input class="rng" type="range" data-c="${c.id}" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.start}"></label>`;
+    host.innerHTML = `<div class="lab"><div class="lab-stage" data-stage></div><p class="lab-read" data-read aria-live="polite"></p><div class="lab-row"><div class="lab-ctls">${q.controls.map(ctl).join('')}</div><div class="lab-act" data-act></div></div></div>`
+      + (q.choices ? `<p class="lab-ask">${q.ask}</p><div class="opts" role="radiogroup" aria-label="Answer choices">${q.choices.map((c, i) => `<button type="button" class="opt" role="radio" aria-checked="false" data-i="${i}"><span class="k">${LET[i]}</span><span>${c}</span></button>`).join('')}</div>` : '');
+    const env = { calm, act: $('[data-act]', host), changed: () => {} };
+    const sim = L($('[data-stage]', host), q, env), read = $('[data-read]', host);
+    const set = (id, v) => {
+      if (locked) return; const c = q.controls.find(x => x.id === id); vals[id] = +v; touched = true;
+      if (c.opts) $$(`[data-c="${id}"]`, host).forEach(b => { const on = +b.dataset.v === +v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+      else { $(`input[data-c="${id}"]`, host).value = v; $(`[data-out="${id}"]`, host).textContent = shown(c, v); }
+      sim.set({ ...vals }); ctx.changed();
+    };
+    host.addEventListener('input', e => { const r = e.target.closest('input[data-c]'); if (r) set(r.dataset.c, r.value); });
+    host.addEventListener('click', e => {
+      const b = e.target.closest('button[data-c]'); if (b) set(b.dataset.c, b.dataset.v);
+      const o = e.target.closest('.opt'); if (o && !locked) { pick = +o.dataset.i; $$('.opt', host).forEach(x => { x.classList.toggle('sel', x === o); x.setAttribute('aria-checked', x === o); }); ctx.changed(); }
+    });
+    sim.set({ ...vals });
+    let last = 0, txt = '';
+    const tick = now => { if (!host.isConnected) return; const dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now; sim.frame(dt); const r = sim.read(); if (r !== txt) { txt = r; read.innerHTML = r; } requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    const inRange = () => Object.entries(q.ok || {}).every(([id, [lo, hi]]) => vals[id] >= lo - 1e-9 && vals[id] <= hi + 1e-9);
+    return {
+      ready: () => q.choices ? pick !== null : touched,
+      key: k => { if (!q.choices) return; const n = LET.indexOf(k.toUpperCase()); if (n >= 0 && n < q.choices.length) { $$('.opt', host)[n].click(); return true; } },
+      check() {
+        if (q.choices) { const ok = pick === q.answer; $(`.opt[data-i="${pick}"]`, host).classList.add(ok ? 'right' : 'wrong'); return { ok }; }
+        const ok = inRange(); $('.lab', host).classList.add(ok ? 'right' : 'wrong');
+        return { ok, msg: ok ? '' : 'You set ' + q.controls.map(c => shown(c, vals[c.id])).join(', ') + '.' };
+      },
+      reveal() {
+        if (q.choices) { $(`.opt[data-i="${q.answer}"]`, host).classList.add('right'); return; }
+        locked = false; Object.entries(q.show).forEach(([id, v]) => set(id, v)); locked = true;
+        read.insertAdjacentHTML('afterend', `<p class="lab-show">Now showing a correct setting: ${q.controls.filter(c => c.id in q.show).map(c => shown(c, q.show[c.id])).join(', ')}.</p>`);
+      },
+      lock() { locked = true; $$('input[data-c], button[data-c]', host).forEach(x => { x.disabled = true; }); host.classList.add('locked'); },
+    };
+  }
+
   /* ── live pictures for the sliders ── */
   const VIZ = {
     // the greenhouse model: ΔT ≈ 3 °C × log2(CO2 / 280)
@@ -674,5 +722,5 @@ const WG = (function () {
     },
   };
 
-  return { mc, multi, fill, order, bins, match, slider, pick, slice, bars, figmc, diagram, loop, loopTruth, loopGrade, loopCycles, VIZ, shuffle, esc };
+  return { mc, multi, fill, order, bins, match, slider, pick, slice, bars, figmc, diagram, loop, lab, loopTruth, loopGrade, loopCycles, VIZ, shuffle, esc };
 })();

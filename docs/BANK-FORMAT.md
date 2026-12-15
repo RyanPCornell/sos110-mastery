@@ -79,10 +79,18 @@ and at least two different types per concept.
 ```js
 { type: 'mc',                        // one of the types below
   stem: 'Which statement describes <b>climate</b> rather than weather?',   // HTML allowed: <b>, <sub>, <sup>
-  hint: 'Climate is about the long-term pattern, not a single event.',     // a nudge, never the answer
+  hint: 'Ask which statement describes what is typical, not what happened.',   // optional: see Hints below
   explain: 'Only the first statement describes …',   // shown after EVERY answer, right or wrong: teach, don't just mark
   /* type-specific fields */ }
 ```
+
+## Hints
+
+A hint is a subtle nudge, not a shortcut: it points to the idea, the question to ask, or where to look, and the student
+still does the thinking. **Never** put a number, a calculation step, the answer's words or a ranking in a hint. Leave
+the hint out of pure recall questions (any hint would leak the fact; the Resources panel is there for review). The same
+goes for `note` under a calculation: give the general formula (`Percent above = (new − old) ÷ old × 100`), never the
+numbers plugged in. The checker warns when a hint contains a number.
 
 ## Types
 
@@ -101,6 +109,7 @@ and at least two different types per concept.
 | `figmc` | `figs: [{svg, label?}]`, `answer: index` | choose the right figure; SVGs live in the bank |
 | `diagram` | `scene: '<svg…>'`, `labels: [..]`, `slots: [{x%, y%, ans, hint}]` | drag labels onto the drawing; x/y are percentages of the scene |
 | `loop` | `pieces: {id: 'Name'}`, `links: [[from, to, '+' or '-']]`, `goal: {must: [ids], kind: 'R' or 'B'}`, `sol: [ids in loop order]`, `start?: [ids]` | build a causal loop diagram (see below) |
+| `lab` | `lab: name`, `controls: [..]`, then either `ok` + `show` or `ask` + `choices` + `answer` | an animated model the student explores (see below) |
 
 ### The `loop` type (build a causal loop diagram)
 
@@ -132,6 +141,32 @@ closed, how to count minus signs) and draws one correct loop.
   shuffled order), so a miss leads to a parallel loop; the concept's other versions follow only after every loop version.
   Add new versions at the END of `variants` so saved tries keep pointing at the right version.
 - The checker runs `sol` through the grader, and confirms that flipping a sign or choosing the wrong R/B is rejected.
+
+### The `lab` type (an animated model to explore)
+
+A small, living scene from `js/labs.js` (`window.MB_LABS`): fish and boats over a stock chart, a lake that tips,
+sunlight and infrared through CO₂, a bathtub of CO₂, a town and its farmland, a cornfield and its dead zone, an oil
+market with pumpjacks, a power plant lighting a city. The student moves the controls and watches what happens. There
+are two ways to answer:
+
+```js
+// 1. find a setting: correct when every control in `ok` is inside its range; after a miss the lab moves to `show`
+{ type: 'lab', lab: 'fishery', first: true,
+  controls: [{ id: 'catch', label: 'Yearly catch', min: 0, max: 200, step: 5, start: 160, unit: 'thousand t' }],
+  ok: { catch: [115, 125] }, show: { catch: 125 }, stem: '…', hint: '…', explain: '…' }
+// 2. explore, then answer a question about what you saw (the controls are free; only the choice is graded)
+{ type: 'lab', lab: 'lake', first: true,
+  controls: [{ id: 'load', label: 'Phosphorus load', min: 0, max: 80, step: 1, start: 20 }],
+  ask: 'Once the lake has turned murky, what does it take to make it clear again?', choices: ['…', '…'], answer: 0, … }
+```
+
+- A control is a slider (`min`, `max`, `step`, `start`, `unit?`) or a set of buttons (`opts: ['Coal plant', 'Gas combined cycle']`, `start: index`).
+- `start` must not already be correct, and `show` must sit inside `ok`; the checker tests both.
+- Each lab's model and its numbers are written at the top of its function in `labs.js`. They are teaching models:
+  say so in the stem ("In this illustrative fishery…") and cite the real source in `explain`.
+- Labs honour *reduced motion*: particles stop and runs finish at once. Every control works from the keyboard.
+- Add `first: true` so every student meets the lab, and add it at the END of `variants` like any new version.
+- A new scene is a new function in `labs.js` returning `{ set(vals), frame(dt), read() }` (see the comment at the top).
 
 ### Charts (`charts.js`)
 

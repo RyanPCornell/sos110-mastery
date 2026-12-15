@@ -347,6 +347,20 @@ td .n0{font:800 12px var(--sans); color:var(--ink3); margin-right:8px}
 .done b{font:italic 900 18px var(--serif)}
 
 /* ── responsive ── */
+/* animated labs */
+.lab{border:1.5px solid var(--line); border-radius:12px; background:#fffdf6; padding:12px 14px 14px}
+.lab.right{border-color:var(--grn); background:var(--grn2)} .lab.wrong{border-color:var(--red); background:var(--red2)}
+.lab-stage svg{display:block; width:100%; height:auto; border-radius:8px; background:#f6f1e4}
+.lab-read{margin:10px 2px 0; font:500 14px/1.5 var(--sans); color:var(--ink2); min-height:42px}
+.lab-show{margin:4px 2px 0; font:700 13px var(--sans); color:var(--grn)}
+.lab-row{display:flex; gap:18px; align-items:flex-end; flex-wrap:wrap; margin-top:8px}
+.lab-ctls{flex:1 1 320px; display:grid; gap:12px}
+.lab-ctl{display:grid; gap:8px} .lab-l{font:600 13.5px var(--sans); color:var(--ink2)} .lab-l b{font-weight:900; color:var(--ink)}
+.lab-act{display:flex; gap:8px}
+.seg{display:inline-flex; border:1.5px solid var(--line); border-radius:999px; overflow:hidden; width:max-content}
+.seg button{border:0; background:#fff; padding:7px 14px; font:600 13px var(--sans); color:var(--ink2); cursor:pointer}
+.seg button+button{border-left:1.5px solid var(--line)} .seg button.on{background:var(--ink); color:#fffaf0}
+.lab-ask{margin:16px 0 8px; font:700 15px/1.45 var(--serif); color:var(--ink)}
 @media (max-width:1280px){
   .study{grid-template-columns:220px minmax(0,1fr)}
   .res{position:fixed; top:0; right:0; bottom:0; width:min(400px,92vw); max-height:none; z-index:60; border-radius:0; transform:translateX(105%); transition:transform .28s ease}
