@@ -108,8 +108,8 @@ window.MB_LABS = (function () {
   /* ── Chapter 10: a shallow lake that tips between clear and murky (illustrative; Scheffer et al. 2001) ──
      algae x: dx/dt = a − 0.8·x + x⁸/(1 + x⁸), where a = load ÷ 100. Flips up near load 51, back down only below about 14. */
   function lake(stage, q, env) {
-    const W = 640, H = 300, px = 400, py = 40, pw = 224, ph = 190, LX = a => px + pw * a / 80, LY = x => py + ph * (1 - clamp(x, 0, 2) / 2);
-    let a = q.controls[0].start / 100, x = 0, trail = [], t = 0;
+    const W = 640, H = 300, px = 400, py = 40, pw = 224, ph = 190, LX = a => px + pw * a / 80, TOP = 2.5, LY = x => py + ph * (1 - clamp(x, 0, TOP) / TOP);
+    let aT = q.controls[0].start / 100, a = aT, x = 0, trail = [], t = 0;   // aT: the slider; a: the load the lake feels, gliding to it
     for (let i = 0; i < 4000; i++) x += 0.01 * (a - 0.8 * x + x ** 8 / (1 + x ** 8));        // start on the clear branch
     const LAKE = 'M34 96q146 -6 292 0q-10 60 -40 128q-106 40 -212 0q-30 -68 -40 -128z';
     const s = svg(stage, W, H, 'A shallow lake with plants, fish and algae, and a chart of algae against phosphorus load',
@@ -123,9 +123,9 @@ window.MB_LABS = (function () {
       <g clip-path="url(#lkClip)"><path d="M60 212q120 34 240 0v40h-240z" fill="#6e5a3e"/><g data-plants></g><g data-algae></g><g data-fish></g><path data-scum fill="#7f9a2e" opacity="0"/><g data-glint></g></g>
       <g data-reeds></g>
       <rect x="${px}" y="${py}" width="${pw}" height="${ph}" rx="3" fill="${CREAM}" stroke="${INK}" stroke-width="1.1"/>
-      <rect x="${px}" y="${py}" width="${pw}" height="${ph / 2}" fill="#7f9a2e" opacity=".07"/><rect x="${px}" y="${py + ph / 2}" width="${pw}" height="${ph / 2}" fill="#4f8aa6" opacity=".07"/>
+      <rect x="${px}" y="${py}" width="${pw}" height="${LY(1) - py}" fill="#7f9a2e" opacity=".07"/><rect x="${px}" y="${LY(1)}" width="${pw}" height="${py + ph - LY(1)}" fill="#4f8aa6" opacity=".07"/>
       ${[0, 20, 40, 60, 80].map(v => `<path d="M${LX(v)} ${py}v${ph}" stroke="${INK}" stroke-opacity=".06"/><path d="M${LX(v)} ${py + ph}v4" stroke="${INK}"/>` + T(LX(v), py + ph + 16, v, 'ch-tick', 'middle')).join('')}${T(px + pw / 2, py + ph + 32, 'phosphorus load', 'ch-tick', 'middle')}
-      ${T(px, py - 10, 'Algae in the water', 'ch-lab')}${T(px - 6, LY(1.7), 'murky', 'ch-tick', 'end')}${T(px - 6, LY(0.3), 'clear', 'ch-tick', 'end')}
+      ${T(px, py - 10, 'Algae in the water', 'ch-lab')}${T(px - 6, LY(2), 'murky', 'ch-tick', 'end')}${T(px - 6, LY(0.3), 'clear', 'ch-tick', 'end')}
       <path data-trail fill="none" stroke="${GOLD}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/><circle data-halo r="11" opacity=".18"/><circle data-dot r="6" stroke="${CREAM}" stroke-width="2"/>`);
     const R = rng(11);
     const plants = pool($('[data-plants]', s), 13, `<g><path d="M0 0q-5 -22 0 -44q5 -14 1 -28" stroke="#3f6f3a" stroke-width="2" fill="none" stroke-linecap="round"/>
@@ -136,13 +136,18 @@ window.MB_LABS = (function () {
     const fish = pool($('[data-fish]', s), 7, fishArt('#b86f2c', '#f6e3bd', 'lkFish')).map(e => ({ e, x: 40 + R() * 260, y: 120 + R() * 70, v: 9 + R() * 10, ph: R() * 6, k: .6 + R() * .3 }));
     const glint = pool($('[data-glint]', s), 6, `<path d="M0 0h14" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/>`).map((e, i) => ({ e, x: 70 + i * 42, ph: R() * 6 }));
     $('[data-reeds]', s).innerHTML = [[36, 98], [48, 99], [312, 97], [322, 99], [330, 98]].map(([x, y], i) => `<path d="M${x} ${y}q${i % 2 ? 3 : -3} -18 ${i % 2 ? 1 : -2} -30" stroke="#55703a" stroke-width="1.6" fill="none"/><ellipse cx="${x + (i % 2 ? 1 : -2)}" cy="${y - 28}" rx="1.8" ry="5" fill="#6b4c2e"/>`).join('');
-    const speed = () => Math.abs(a - 0.8 * x + x ** 8 / (1 + x ** 8)), state = () => speed() > 0.004 ? 'changing' : x < 1 ? 'clear' : 'murky';
+    const speed = () => Math.abs(a - 0.8 * x + x ** 8 / (1 + x ** 8)), state = () => speed() > 0.004 || Math.abs(a - aT) > 1e-9 ? 'changing' : x < 1 ? 'clear' : 'murky';
     return {
-      set(v) { a = v.load / 100; },
+      set(v) { aT = v.load / 100; if (env.calm) a = aT; },
       frame(dt) {
         t += dt; const mo = env.calm ? 0 : 1, steps = env.calm ? 400 : Math.max(1, Math.round(dt * 240));
-        for (let i = 0; i < steps; i++) x += (env.calm ? 0.02 : dt * 3 / steps * 1.2) * (a - 0.8 * x + x ** 8 / (1 + x ** 8));
-        const last = trail[trail.length - 1]; if (!last || Math.abs(last[0] - a) > 1e-6 || Math.abs(last[1] - x) > 0.004) { trail.push([a, x]); if (trail.length > 900) trail.shift(); }
+        // the load glides toward the slider (about 18 load units a second) while the lake keeps pace, so the gold line traces the
+        // lake's real path; only a true tipping point shows as a sudden jump
+        for (let i = 0; i < steps; i++) {
+          if (env.calm) a = aT; else a += clamp(aT - a, -0.18 * dt / steps, 0.18 * dt / steps);
+          x += (env.calm ? 0.02 : dt * 10 / steps) * (a - 0.8 * x + x ** 8 / (1 + x ** 8));
+          const last = trail[trail.length - 1]; if (!last || Math.abs(last[0] - a) > 0.002 || Math.abs(last[1] - x) > 0.006) { trail.push([a, x]); if (trail.length > 4000) trail.shift(); }
+        }
         const m = clamp((x - 0.7) / 0.55, 0, 1);
         $('[data-murk]', s).setAttribute('opacity', (m * .92).toFixed(2));
         $('[data-scum]', s).setAttribute('d', 'M30 96' + Array.from({ length: 31 }, (_, i) => `L${30 + i * 10} ${(96 + 3 + Math.sin(i * 1.3 + t * mo) * 2 * m + m * 3).toFixed(1)}`).join('') + 'L330 90L30 90z');
@@ -157,7 +162,7 @@ window.MB_LABS = (function () {
         const col = mix(SEA, '#6c7f24', m);
         ['[data-dot]', '[data-halo]'].forEach(k => { const d = $(k, s); d.setAttribute('cx', LX(a * 100)); d.setAttribute('cy', LY(x)); d.setAttribute('fill', col); });
       },
-      read: () => `Phosphorus load <b>${Math.round(a * 100)}</b> · the lake is <b>${state()}</b>. The gold line traces where the lake has been.`,
+      read: () => `Phosphorus load <b>${Math.round(aT * 100)}</b> · the lake is <b>${state()}</b>. The gold line traces where the lake has been.`,
     };
   }
 
